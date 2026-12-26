@@ -3,7 +3,7 @@
 인터넷 없이도(비행기 모드에서도) 열리고 동작하는 **100% 오프라인 16종 두뇌·미니 게임 PWA**입니다.
 아이패드 가로(`1180×690` · `1024×660`)와 갤럭시탭 가로(`1280×800`)에서 스크롤 없이 한 화면으로 씁니다.
 
-- 라이브: https://psy6742.github.io/brain-playground/
+- 라이브: https://yuuunjk.github.io/braingame/
 - 기록은 모두 이 기기의 `localStorage`에만 저장됩니다(지인 기기와 완전 분리, 서버 없음).
 - 외부 요청 0건 — HTML/CSS/JS/폰트/포켓몬 100종 스프라이트/아이콘 모두 Service Worker가 pre-cache.
 
