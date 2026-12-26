@@ -121,6 +121,7 @@
     clearRestTimer();
     if (document.hidden || restOverlay) return;
     if (!restStart) return;
+    if (window.BPGuard && !window.BPGuard.isPlaying()) { restStart = 0; return; }   // 부모 잠금·시간 고르는 중에는 20분 휴식 카운트 안 함
     var left = REST_MS - (Date.now() - restStart);
     if (left <= 0) { showRestPopup(); return; }
     restTimer = setTimeout(function () {
@@ -167,12 +168,12 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { endRestSession(); }   // 화면 꺼짐·다른 앱 전환: 세션 시간 버림
-    else { startRestSession(); }                 // 포그라운드 복귀: 0부터 20분 새로
+    else if (!window.BPGuard || window.BPGuard.isPlaying()) { startRestSession(); }   // 포그라운드 복귀: 0부터 20분 새로 (놀이 세션 중에만)
   });
   window.addEventListener('pagehide', endRestSession);
   window.addEventListener('beforeunload', endRestSession);
   window.addEventListener('pageshow', function (ev) {
-    if (ev.persisted && !document.hidden) startRestSession();   // bfcache 복원
+    if (ev.persisted && !document.hidden && (!window.BPGuard || window.BPGuard.isPlaying())) startRestSession();   // bfcache 복원
   });
 
   /* ---------- PWA service worker ---------- */
@@ -198,9 +199,9 @@
       tries++;
       if (swReady) { clearInterval(iv); return; }
       if (!window.caches || !caches.open) { if (tries > 40) clearInterval(iv); return; }
-      caches.open('bp-cache-v8').then(function (c) { return c.keys(); }).then(function (keys) {
+      caches.open('bp-cache-v9').then(function (c) { return c.keys(); }).then(function (keys) {
         var hasCore = keys.some(function (r) { return /poke-sprites\.js$/.test(r.url); }) && keys.some(function (r) { return /sw\.js$|index\.html\/?$/.test(r.url); });
-        if (keys.length >= 35 && hasCore) { markReady(); clearInterval(iv); }
+        if (keys.length >= 36 && hasCore) { markReady(); clearInterval(iv); }
       }).catch(function () { }).then(function () { if (!navigator.serviceWorker.controller && tries > 20) { /* wait */ } });
       if (tries > 60) clearInterval(iv);
     }, 500);
@@ -237,7 +238,9 @@
     applyOfflineChip();
     initHomeEvents();
     window.scrollTo(0, 0);
+    notifyGuard();
   }
+  function notifyGuard() { try { if (window.BPGuard) window.BPGuard.onScreen(); } catch (e) { } }
 
   function refreshHomeProgress() {
     $$('[data-hp]', app).forEach(function (el) {
@@ -616,10 +619,13 @@
     }
     startPlay();
     window.scrollTo(0, 0);
+    notifyGuard();
   }
 
   function onRoute() {
     var r = currentRoute();
+    /* guard.js — 부모 잠금/시간 고르기 중에는 게임을 열지 않는다(놀이 세션이 살아 있을 때만) */
+    if (window.BPGuard && !window.BPGuard.allowRoute(r)) { renderHome(); return; }
     if (!r || !GAMES[r]) { renderHome(); return; }
     openGame(r);
   }
@@ -647,6 +653,12 @@
     today: function () { ensureTodayFresh(); return today; },
     fmtToday: fmtToday, refreshTodayChip: refreshTodayChip, saveToday: saveToday,
     goHome: function () { location.hash = '#/'; },
+    forceHome: function () {
+      if (location.hash && location.hash !== '#/') { try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { location.hash = '#/'; } }
+      onRoute();
+    },
+    restStartNow: function () { startRestSession(); },
+    restStopNow: function () { endRestSession(); },
     resetAll: resetAll,
     rest: function () { return { ms: REST_MS, open: !!restOverlay, start: restStart, left: restStart ? Math.max(0, REST_MS - (Date.now() - restStart)) : null }; },
     _debugOpen: function (id) { location.hash = '#/' + id; }
