@@ -3,7 +3,10 @@
    ---------------------------------------------------------
    · 앱에 들어오면 활성 놀이 세션(남은 시간 > 0)이나 부모 잠금 해제 창(10분)이 없으면
      부모 잠금 화면이 앱 전체를 덮는다. 세션은 localStorage(bp_guard_v1)에 남아 새로고침해도 이어진다.
-   · 잠금은 4자리 비밀번호(• 마스킹 · 눌린 숫자 흔적 없는 스텔스 키패드) 또는 3×3 패턴으로 푼다.
+   · 잠금은 4자리 비밀번호(점 마스킹 · 눌러도 숫자가 강조되지 않는 스텔스 키패드) 또는 3×3 패턴으로 푼다.
+     잠금 화면은 2안 「우드·크림 2단 스튜디오」 — 왼쪽 웰컴 패널 + 오른쪽 우드 프레임 크림 키패드
+     (태블릿 가로 2단 한 화면 · 세로/폰 스택형, 스타일은 css/style.css 의 #bpLock .bpl-*).
+     패턴 선은 viewBox(0 0 100 100) 좌표로 그려 박스 크기와 무관하게 점 가운데를 잇는다.
      비상 번호는 내부에서만 통과하며 화면·안내 문구·placeholder 어디에도 쓰지 않는다.
    · 풀리면 바로 게임 목록이 아니라 '이번 회차 시간(1~30분)' 화면 → [놀이 시작!] → 상단 ⏳ MM:SS.
      0초가 되면 진행 중인 게임을 멈추고 종료 안내 → 다시 부모 잠금.
@@ -115,29 +118,235 @@
     /* 1) 부모 잠금 */
     elLock = document.createElement('div');
     elLock.id = 'bpLock';
-    elLock.className = 'bpguard';
+    elLock.className = 'bpguard bpguard-scene';
     elLock.setAttribute('role', 'dialog');
     elLock.setAttribute('aria-modal', 'true');
-    elLock.setAttribute('aria-labelledby', 'bpLockTitle');
+    elLock.setAttribute('aria-labelledby', 'bplLockTitle');
     elLock.hidden = true;
     elLock.innerHTML =
-      '<div class="bpg-card bpg-lock pop">' +
-      '<div class="bpg-emoji" aria-hidden="true">🔒</div>' +
-      '<h2 id="bpLockTitle">부모 잠금</h2>' +
-      '<p class="bpg-sub">부모님이 열어 주시면 놀이를 시작할 수 있어요</p>' +
-      '<div class="bpg-tabs" role="tablist" aria-label="잠금 방식">' +
-      '<button type="button" role="tab" class="bpg-tab on" data-bpg-tab="pin" aria-selected="true">🔢 비밀번호</button>' +
-      '<button type="button" role="tab" class="bpg-tab" data-bpg-tab="pat" aria-selected="false">〰️ 패턴</button>' +
+      '<div class="bpl-scene">' +
+      '<section class="bpl-welcome" aria-label="두뇌 팡팡 놀이터">' +
+      '<div class="bpl-brand">' +
+      '<div class="bpl-logo" aria-hidden="true">' +
+      '<svg viewBox="0 0 40 40">' +
+      '<rect x="4" y="4" width="15" height="15" rx="4.5" fill="#ffd166"/>' +
+      '<rect x="21" y="4" width="15" height="15" rx="4.5" fill="#ff9a86"/>' +
+      '<rect x="4" y="21" width="15" height="15" rx="4.5" fill="#9ed9e8"/>' +
+      '<rect x="21" y="21" width="15" height="15" rx="4.5" fill="#a8dc8a"/>' +
+      '<circle cx="11.5" cy="11.5" r="2.6" fill="#fff"/>' +
+      '<path d="M22.5 11.5 l1.5 -3.4 1.5 3.4 3.4 1.5 -3.4 1.5 -1.5 3.4 -1.5 -3.4 -3.4 -1.5z" fill="#fff" transform="translate(0 -1)"/>' +
+      '<path d="M5 28.5 h13 M11.5 22 v13" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>' +
+      '<circle cx="28.5" cy="28.5" r="4.6" fill="#fff"/>' +
+      '</svg>' +
       '</div>' +
-      '<div class="bpg-pane" data-bpg-pane="pin">' +
-      '<div class="bpg-dots" aria-hidden="true">' + DOTS4 + '</div>' +
-      '<div class="bpg-pad">' + padHtml('data-bpg-k') + '</div>' +
+      '<h1>두뇌 팡팡 놀이터 <i class="d1"></i><i class="d2"></i><i class="d3"></i></h1>' +
       '</div>' +
-      '<div class="bpg-pane" data-bpg-pane="pat" hidden>' +
-      patHtml() +
-      '<p class="bpg-patint">3×3 점을 이어 그려 주세요</p>' +
+      '<svg class="bpl-art" viewBox="0 0 640 440" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="wWood" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#e0ac72"/><stop offset=".55" stop-color="#d49c60"/><stop offset="1" stop-color="#c68a4f"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="wBoardWood" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#f7ddb0"/><stop offset="1" stop-color="#ecc58b"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="wDice" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fff1df"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="wStoneB" cx=".35" cy=".3" r=".8">' +
+      '<stop offset="0" stop-color="#7b868b"/><stop offset=".45" stop-color="#343c42"/><stop offset="1" stop-color="#1d2328"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="wStoneW" cx=".35" cy=".3" r=".8">' +
+      '<stop offset="0" stop-color="#ffffff"/><stop offset=".65" stop-color="#f3f5f2"/><stop offset="1" stop-color="#d3d9d3"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="wMug" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f7e6cd"/>' +
+      '</linearGradient>' +
+      '<g id="wSpark"><path d="M0 -11 Q1.4 -1.4 11 0 Q1.4 1.4 0 11 Q-1.4 1.4 -11 0 Q-1.4 -1.4 0 -11 Z"/></g>' +
+      '<g id="wPuz"><path d="M20 20 H45 C45 8 58 8 58 20 H80 V42 C92 42 92 55 80 55 V80 H58 C58 68 45 68 45 80 H20 V55 C8 55 8 42 20 42 Z"/></g>' +
+      '<g id="wMeeple">' +
+      '<circle cy="-56" r="15"/>' +
+      '<path d="M-11 -43 L-30 -33 Q-36 -29 -34 -23 L-30 -15 Q-28 -10 -22 -12 L-10 -18 L-14 8 L-22 30 Q-24 36 -18 36 L-8 36 Q-4 36 -3 32 L0 14 L3 32 Q4 36 8 36 L18 36 Q24 36 22 30 L14 8 L10 -18 L22 -12 Q28 -10 30 -15 L34 -23 Q36 -29 30 -33 L11 -43 Z"/>' +
+      '</g>' +
+      '</defs>' +
+      '<path d="M52 260 C34 128 168 26 328 30 C486 34 612 122 592 264 C576 372 476 426 326 426 C176 426 68 364 52 260 Z" fill="#fbe8cc"/>' +
+      '<path d="M96 250 C84 152 190 68 322 70 C452 72 560 144 548 256 C536 344 452 386 326 388 C198 390 108 340 96 250 Z" fill="#fdf1de" opacity=".8"/>' +
+      '<g fill="#fff" opacity=".75">' +
+      '<circle cx="122" cy="122" r="5"/><circle cx="152" cy="90" r="3.5"/><circle cx="92" cy="170" r="3.5"/>' +
+      '<circle cx="534" cy="98" r="5"/><circle cx="566" cy="142" r="3.5"/><circle cx="300" cy="48" r="3.5"/>' +
+      '</g>' +
+      '<g transform="translate(552 176)">' +
+      '<path d="M-8 -66 C -17 -78 -1 -86 -9 -100" fill="none" stroke="#d9b187" stroke-width="4.5" stroke-linecap="round" opacity=".85"/>' +
+      '<path d="M11 -62 C 2 -74 18 -82 10 -94" fill="none" stroke="#d9b187" stroke-width="4.5" stroke-linecap="round" opacity=".7"/>' +
+      '<path d="M28 -8 C 54 -8 54 24 28 24" fill="none" stroke="#e6c8a2" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="-32" y="-34" width="64" height="70" rx="17" fill="url(#wMug)" stroke="#e4c8a4" stroke-width="3"/>' +
+      '<ellipse cx="0" cy="-27" rx="24" ry="6.5" fill="#8d5b3a"/>' +
+      '<ellipse cx="0" cy="-27" rx="17" ry="4" fill="#a56c46"/>' +
+      '<path d="M0 14 C-10 7 -13 1 -13 -4 A6 6 0 0 1 0 -7 A6 6 0 0 1 13 -4 C13 1 10 7 0 14 Z" fill="#f29a7e" transform="translate(0 4)"/>' +
+      '</g>' +
+      '<ellipse cx="320" cy="420" rx="262" ry="13" fill="#8a5a2c" opacity=".14"/>' +
+      '<rect x="42" y="274" width="556" height="124" rx="34" fill="url(#wWood)"/>' +
+      '<rect x="56" y="282" width="528" height="9" rx="4.5" fill="#fff" opacity=".22"/>' +
+      '<g fill="none" stroke="#ad7440" stroke-width="2.4" stroke-linecap="round" opacity=".36">' +
+      '<path d="M74 336 C 160 324 238 346 326 336 S 500 326 572 340"/>' +
+      '<path d="M96 364 C 180 354 250 372 340 362 S 498 354 548 366"/>' +
+      '<path d="M182 308 C 222 302 262 308 294 304"/>' +
+      '</g>' +
+      '<rect x="52" y="386" width="536" height="26" rx="13" fill="#a96e3c"/>' +
+      '<g transform="translate(190 256) rotate(-6)">' +
+      '<ellipse cx="4" cy="88" rx="106" ry="10" fill="#7a4a20" opacity=".16"/>' +
+      '<rect x="-107" y="-68" width="214" height="150" rx="24" fill="#e5c497"/>' +
+      '<rect x="-107" y="-76" width="214" height="150" rx="24" fill="#fff8ea" stroke="#ecd4b0" stroke-width="3"/>' +
+      '<g>' +
+      '<rect x="-90" y="-60" width="38" height="32" rx="9" fill="#bfe6cd"/>' +
+      '<rect x="-46" y="-60" width="38" height="32" rx="9" fill="#ffe0aa"/>' +
+      '<rect x="-2" y="-60" width="38" height="32" rx="9" fill="#f8c9be"/>' +
+      '<rect x="42" y="-60" width="38" height="32" rx="9" fill="#d7cff4"/>' +
+      '<rect x="-90" y="-22" width="38" height="32" rx="9" fill="#ffe0aa"/>' +
+      '<rect x="-46" y="-22" width="38" height="32" rx="9" fill="#c8e6f5"/>' +
+      '<rect x="-2" y="-22" width="38" height="32" rx="9" fill="#bfe6cd"/>' +
+      '<rect x="42" y="-22" width="38" height="32" rx="9" fill="#ffe9ad"/>' +
+      '<rect x="-90" y="16" width="38" height="32" rx="9" fill="#d7cff4"/>' +
+      '<rect x="-46" y="16" width="38" height="32" rx="9" fill="#f8c9be"/>' +
+      '<rect x="-2" y="16" width="38" height="32" rx="9" fill="#ffe0aa"/>' +
+      '<rect x="42" y="16" width="38" height="32" rx="9" fill="#c8e6f5"/>' +
+      '<g fill="#fff" opacity=".9">' +
+      '<circle cx="-27" cy="-44" r="5.5"/>' +
+      '<path d="M17 -50 l2.3 4.8 4.8 2.3 -4.8 2.3 -2.3 4.8 -2.3 -4.8 -4.8 -2.3 4.8 -2.3z"/>' +
+      '<circle cx="-71" cy="-6" r="5.5"/>' +
+      '<circle cx="61" cy="-6" r="5.5"/>' +
+      '<path d="M-77 27 h12 M-71 21 v12" stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none"/>' +
+      '<circle cx="17" cy="32" r="5.5"/>' +
+      '<circle cx="-27" cy="32" r="5.5"/>' +
+      '<circle cx="61" cy="32" r="5.5"/>' +
+      '</g>' +
+      '</g>' +
+      '</g>' +
+      '<g transform="translate(232 250)">' +
+      '<ellipse cx="2" cy="3" rx="22" ry="5.5" fill="#6b4521" opacity=".22"/>' +
+      '<g transform="scale(.68)"><use href="#wMeeple" fill="#ef8d74"/></g>' +
+      '</g>' +
+      '<g transform="translate(142 274)">' +
+      '<ellipse cx="2" cy="2" rx="19" ry="4.5" fill="#6b4521" opacity=".2"/>' +
+      '<g transform="scale(.56)"><use href="#wMeeple" fill="#7dbb8d"/></g>' +
+      '</g>' +
+      '<g transform="translate(506 250) rotate(5)">' +
+      '<ellipse cx="4" cy="72" rx="64" ry="9" fill="#7a4a20" opacity=".16"/>' +
+      '<rect x="-62" y="-56" width="124" height="124" rx="17" fill="#d9a76c"/>' +
+      '<rect x="-62" y="-62" width="124" height="124" rx="17" fill="url(#wBoardWood)" stroke="#d3a367" stroke-width="2.5"/>' +
+      '<g stroke="#ab7c49" stroke-width="2" opacity=".8">' +
+      '<path d="M-41 -41 V41 M-20 -41 V41 M0 -41 V41 M20 -41 V41 M41 -41 V41"/>' +
+      '<path d="M-41 -41 H41 M-41 -20 H41 M-41 0 H41 M-41 20 H41 M-41 41 H41"/>' +
+      '</g>' +
+      '<g>' +
+      '<circle cx="-20" cy="-20" r="10" fill="url(#wStoneB)"/><circle cx="-23" cy="-23.4" r="2.6" fill="#fff" opacity=".55"/>' +
+      '<circle cx="0" cy="-20" r="10" fill="url(#wStoneW)" stroke="#bcc6bc" stroke-width="1.4"/><circle cx="-3" cy="-23.4" r="2.6" fill="#fff"/>' +
+      '<circle cx="20" cy="0" r="10" fill="url(#wStoneB)"/><circle cx="17" cy="-3.4" r="2.6" fill="#fff" opacity=".55"/>' +
+      '<circle cx="0" cy="0" r="10" fill="url(#wStoneW)" stroke="#bcc6bc" stroke-width="1.4"/><circle cx="-3" cy="-3.4" r="2.6" fill="#fff"/>' +
+      '<circle cx="0" cy="20" r="10" fill="url(#wStoneB)"/><circle cx="-3" cy="16.6" r="2.6" fill="#fff" opacity=".55"/>' +
+      '<circle cx="20" cy="20" r="10" fill="url(#wStoneW)" stroke="#bcc6bc" stroke-width="1.4"/><circle cx="17" cy="16.6" r="2.6" fill="#fff"/>' +
+      '<circle cx="-20" cy="20" r="10" fill="url(#wStoneW)" stroke="#bcc6bc" stroke-width="1.4"/><circle cx="-23" cy="16.6" r="2.6" fill="#fff"/>' +
+      '<circle cx="41" cy="-20" r="10" fill="url(#wStoneB)"/><circle cx="38" cy="-23.4" r="2.6" fill="#fff" opacity=".55"/>' +
+      '</g>' +
+      '</g>' +
+      '<g>' +
+      '<ellipse cx="566" cy="364" rx="18" ry="5" fill="#7a4a20" opacity=".18"/>' +
+      '<circle cx="558" cy="348" r="15" fill="url(#wStoneB)"/><circle cx="553" cy="342.6" r="4" fill="#fff" opacity=".55"/>' +
+      '<circle cx="584" cy="330" r="12" fill="url(#wStoneW)" stroke="#bfc8bf" stroke-width="1.8"/><circle cx="580.4" cy="326" r="3.2" fill="#fff"/>' +
+      '</g>' +
+      '<g transform="translate(360 326) rotate(-8)">' +
+      '<ellipse cx="2" cy="56" rx="52" ry="10" fill="#7a4a20" opacity=".2"/>' +
+      '<rect x="-48" y="-42" width="96" height="96" rx="22" fill="#e6c295"/>' +
+      '<rect x="-48" y="-48" width="96" height="96" rx="22" fill="url(#wDice)" stroke="#eed9bd" stroke-width="3"/>' +
+      '<path d="M-32 -29 Q-16 -40 4 -37" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>' +
+      '<g fill="#e07a4e">' +
+      '<circle cx="-24" cy="-24" r="8.5"/><circle cx="24" cy="-24" r="8.5"/>' +
+      '<circle cx="0" cy="0" r="8.5"/><circle cx="-24" cy="24" r="8.5"/><circle cx="24" cy="24" r="8.5"/>' +
+      '</g>' +
+      '</g>' +
+      '<g transform="translate(440 350) rotate(11)">' +
+      '<ellipse cx="2" cy="29" rx="27" ry="6" fill="#7a4a20" opacity=".2"/>' +
+      '<rect x="-26" y="-23" width="52" height="52" rx="13" fill="#a9cfa0"/>' +
+      '<rect x="-26" y="-26" width="52" height="52" rx="13" fill="#e9f4e1" stroke="#cfe4c4" stroke-width="2.5"/>' +
+      '<g fill="#5da06a"><circle cx="-11" cy="-11" r="5"/><circle cx="0" cy="0" r="5"/><circle cx="11" cy="11" r="5"/></g>' +
+      '</g>' +
+      '<g transform="translate(94 366) rotate(-16) scale(.82) translate(-50 -50)"><use href="#wPuz" fill="#ffd472" stroke="#edb648" stroke-width="3.5"/></g>' +
+      '<g transform="translate(120 114) rotate(-18) scale(.64) translate(-50 -50)"><use href="#wPuz" fill="#d3c7f5" stroke="#b9abe9" stroke-width="4"/></g>' +
+      '<use href="#wSpark" transform="translate(300 88) scale(1)" fill="#ffc854"/>' +
+      '<use href="#wSpark" transform="translate(420 112) scale(.6)" fill="#ffffff"/>' +
+      '<use href="#wSpark" transform="translate(482 68) scale(.7)" fill="#ff9f88"/>' +
+      '<use href="#wSpark" transform="translate(70 222) scale(.6)" fill="#9fd4a8"/>' +
+      '<use href="#wSpark" transform="translate(612 238) scale(.62)" fill="#ffc854"/>' +
+      '<use href="#wSpark" transform="translate(246 54) scale(.46)" fill="#ffffff"/>' +
+      '<use href="#wSpark" transform="translate(356 194) scale(.5)" fill="#ffc854"/>' +
+      '</svg>' +
+      '<div class="bpl-copy">' +
+      '<span class="bpl-eyebrow">' +
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7.2V5.4a3.4 3.4 0 0 1 6.8 0v1.8" fill="none" stroke="#a05a2a" stroke-width="1.9" stroke-linecap="round"/><rect x="2.6" y="7" width="10.8" height="7.2" rx="2.6" fill="#a05a2a"/><circle cx="8" cy="10.4" r="1.3" fill="#f8e6d1"/><rect x="7.3" y="10.8" width="1.4" height="2.2" rx=".7" fill="#f8e6d1"/></svg>' +
+      '부모님 잠금' +
+      '</span>' +
+      '<h2>부모님이 먼저 열어 주세요</h2>' +
+      '<p>아이가 놀이를 시작하기 전에 부모님이 잠금을 풀어 주세요.<br>오른쪽에서 비밀번호나 패턴을 입력하면 놀 시간을 고를 수 있어요.</p>' +
       '</div>' +
-      '<div class="bpg-err" role="status" aria-live="polite"></div>' +
+      '</section>' +
+      '<section class="bpl-studio" aria-label="부모 잠금 입력">' +
+      '<div class="bpl-wood">' +
+      '<div class="bpl-panel">' +
+      '<div class="bpl-emblem" aria-hidden="true">' +
+      '<svg viewBox="0 0 26 26"><path d="M7.4 11.4V8.8a5.6 5.6 0 0 1 11.2 0v2.6" fill="none" stroke="#c4703a" stroke-width="3" stroke-linecap="round"/><rect x="4.2" y="11" width="17.6" height="12.2" rx="4.4" fill="#c4703a"/><circle cx="13" cy="16.6" r="2.1" fill="#fff3e2"/><rect x="11.9" y="17.2" width="2.2" height="3.6" rx="1.1" fill="#fff3e2"/></svg>' +
+      '</div>' +
+      '<h2 id="bplLockTitle">잠금을 풀어 주세요</h2>' +
+      '<p class="bpl-panel-sub">비밀번호나 패턴으로 열 수 있어요</p>' +
+      '<div class="bpl-tabs" role="tablist" aria-label="잠금 방식">' +
+      '<button type="button" role="tab" class="bpl-tab bpg-tab on" data-bpg-tab="pin" aria-selected="true" aria-controls="bplPanePin">' +
+      '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="5" cy="5" r="2.1" fill="currentColor"/><circle cx="13" cy="5" r="2.1" fill="currentColor"/><circle cx="5" cy="13" r="2.1" fill="currentColor"/><circle cx="13" cy="13" r="2.1" fill="currentColor"/></svg>' +
+      '비밀번호' +
+      '</button>' +
+      '<button type="button" role="tab" class="bpl-tab bpg-tab" data-bpg-tab="pat" aria-selected="false" aria-controls="bplPanePat">' +
+      '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 13 L4 5 L13 5 L13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="13" r="2.3" fill="currentColor"/><circle cx="13" cy="13" r="2.3" fill="currentColor"/><circle cx="4" cy="5" r="2.3" fill="currentColor"/><circle cx="13" cy="5" r="2.3" fill="currentColor"/></svg>' +
+      '패턴' +
+      '</button>' +
+      '</div>' +
+      '<section class="bpl-pane bpg-pane" id="bplPanePin" data-bpg-pane="pin" role="tabpanel" aria-label="비밀번호 입력">' +
+      '<div class="bpl-dots bpg-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
+      '<div class="bpl-pad">' +
+      '<button type="button" class="bpl-key" data-bpg-k="1">1</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="2">2</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="3">3</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="4">4</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="5">5</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="6">6</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="7">7</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="8">8</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="9">9</button>' +
+      '<button type="button" class="bpl-key bpl-key-soft" data-bpg-k="clear">전체삭제</button>' +
+      '<button type="button" class="bpl-key" data-bpg-k="0">0</button>' +
+      '<button type="button" class="bpl-key bpl-key-del" data-bpg-k="del" aria-label="지우기">' +
+      '<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M8 2.6 H15.8 a2.5 2.5 0 0 1 2.5 2.5 v7.8 a2.5 2.5 0 0 1 -2.5 2.5 H8 L2.6 9 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M10.8 6.5 L14.8 10.5 M14.8 6.5 L10.8 10.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>' +
+      '지우기' +
+      '</button>' +
+      '</div>' +
+      '</section>' +
+      '<section class="bpl-pane bpg-pane" id="bplPanePat" data-bpg-pane="pat" role="tabpanel" aria-label="패턴 입력" hidden>' +
+      '<div class="bpl-patbox bpg-patbox" id="bplPatbox">' +
+      '<svg class="bpl-patsvg bpg-patsvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polyline id="bplPatLine" points="" fill="none" stroke="#d78141" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".55" vector-effect="non-scaling-stroke"/>' +
+      '</svg>' +
+      '<div class="bpl-patgrid bpg-patgrid">' +
+      '<div class="bpl-patdot bpg-patdot"><span></span></div><div class="bpl-patdot bpg-patdot"><span></span></div><div class="bpl-patdot bpg-patdot"><span></span></div>' +
+      '<div class="bpl-patdot bpg-patdot"><span></span></div><div class="bpl-patdot bpg-patdot"><span></span></div><div class="bpl-patdot bpg-patdot"><span></span></div>' +
+      '<div class="bpl-patdot bpg-patdot"><span></span></div><div class="bpl-patdot bpg-patdot"><span></span></div><div class="bpl-patdot bpg-patdot"><span></span></div>' +
+      '</div>' +
+      '</div>' +
+      '<p class="bpl-patint">점 4개 이상을 이어 그려 주세요</p>' +
+      '</section>' +
+      '<div class="bpl-err bpg-err" role="status" aria-live="polite"></div>' +
+      '<div class="bpl-foot">' +
+      '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 12.4 C3 9.6 1.4 7.6 1.4 5.4 A2.9 2.9 0 0 1 7 3.8 A2.9 2.9 0 0 1 12.6 5.4 C12.6 7.6 11 9.6 7 12.4 Z" fill="#ffb49c"/></svg>' +
+      '부모님만 여실 수 있어요' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '</section>' +
       '</div>';
 
     /* 2) 시간 고르기 */
@@ -273,7 +482,7 @@
     $$('.bpg-dots span', root).forEach(function (s, i) { s.classList.toggle('on', i < n); });
   }
   function lockErr(msg) { var e = $('.bpg-err', elLock); if (e) e.textContent = msg || ''; }
-  function lockShake() { var c = $('.bpg-card', elLock); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+  function lockShake() { var c = $('.bpl-wood', elLock) || $('.bpg-card', elLock); if (!c) return; c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
   function resetLock() {
     pinVal = '';
     dotsPaint(elLock, 0);
@@ -340,10 +549,6 @@
     box._seq = [];
     var dots = $$('.bpg-patdot', box);
     var line = $('.bpg-patsvg polyline', box);
-    function center(i) {
-      var r = box.getBoundingClientRect();
-      return { x: (i % 3 + 0.5) * r.width / 3, y: (Math.floor(i / 3) + 0.5) * r.height / 3 };
-    }
     function idxAt(x, y) {
       var r = box.getBoundingClientRect();
       var col = Math.floor((x - r.left) / (r.width / 3));
@@ -354,7 +559,8 @@
     function paint() {
       var seq = box._seq;
       dots.forEach(function (d, i) { d.classList.toggle('on', seq.indexOf(i) >= 0); });
-      line.setAttribute('points', seq.map(function (i) { var c = center(i); return c.x.toFixed(1) + ',' + c.y.toFixed(1); }).join(' '));
+      /* 선 좌표는 viewBox(0 0 100 100) 기준 — 박스 크기와 무관하게 점 가운데를 정확히 잇는다 */
+      line.setAttribute('points', seq.map(function (i) { return ((i % 3 + 0.5) * 100 / 3).toFixed(1) + ',' + ((Math.floor(i / 3) + 0.5) * 100 / 3).toFixed(1); }).join(' '));
     }
     function add(x, y) {
       var seq = box._seq;

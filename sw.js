@@ -1,8 +1,9 @@
 /* 두뇌 팡팡 놀이터 — Service Worker (100% 오프라인 PWA)
    install 단계에서 HTML·CSS·JS·폰트·포켓몬 100종 스프라이트·아이콘을 전부 pre-cache
    v9 — 부모 잠금·1회 시간 설정·원격 잠금 해제(js/guard.js) 프리캐시 추가
-   v10 — 오목 🎯 연습모드(자유 연습·스킬 연습) · 11×11 넓은 칸 판 + 판 크기 선택 · AI 쉬움 완화 */
-var CACHE = 'bp-cache-v10';
+   v10 — 오목 🎯 연습모드(자유 연습·스킬 연습) · 11×11 넓은 칸 판 + 판 크기 선택 · AI 쉬움 완화
+   v11 — 부모 잠금 화면 2안(우드·크림 2단 스튜디오) 적용 — guard.js · style.css */
+var CACHE = 'bp-cache-v11';
 var PRECACHE = [
   './',
   'index.html',
