@@ -572,6 +572,52 @@ body.omok-page::before{
 .omok-page .btn{--btn:#7a5434; box-shadow:0 3px 0 #5a3d22;}
 .omok-page .progress-big .bar i{background:linear-gradient(90deg,#c79a5e,#8a5a2b);}
 
+/* 오목 🎯 연습(자유 연습·스킬 연습) · 판 크기 선택 */
+.pk-seg,.size-seg{display:flex; width:100%; height:36px; padding:2px; border-radius:11px; gap:2px;}
+.pk-seg .seg-btn,.size-seg .seg-btn{flex:1; height:30px; padding:0 6px; font-size:13px; justify-content:center; gap:3px;}
+.size-seg .seg-btn{font-size:12.5px;}
+.size-seg .seg-btn.off{opacity:.42;}
+.pk-skill{margin-top:8px; border-radius:12px; background:#f6efe3; padding:8px 10px 9px;}
+.pk-skill[hidden],.pk-hint[hidden],.pk-next[hidden]{display:none;}
+.pk-skill-head{display:flex; align-items:baseline; justify-content:space-between; gap:6px;}
+.pk-skill-head b{font-family:'Jua','Noto Color Emoji',sans-serif; font-weight:400; font-size:16.5px; color:#40240d; line-height:1.2;}
+.pk-skill-head span{font-size:11.5px; font-weight:800; color:#8c7860; white-space:nowrap;}
+.pk-skill-desc{font-size:12.5px; font-weight:800; color:#6a543d; line-height:1.42; margin-top:3px;}
+.pk-skill-msg{font-size:13px; font-weight:800; color:#1f7a48; line-height:1.4; margin-top:5px;}
+.pk-skill-msg:empty{display:none;}
+.pk-skill-msg.bad{color:#c6412a;}
+.pk-next{width:100%; margin-top:8px;}
+.pk-hint{font-size:12.5px; font-weight:800; color:#28579f; line-height:1.42; margin-top:7px; background:#e9f1ff; border:1.5px solid #c7dcff; border-radius:10px; padding:6px 9px;}
+@keyframes ok-hint-pulse{0%,100%{opacity:1}50%{opacity:.42}}
+.ok-hint-ring{animation:ok-hint-pulse 1.1s ease-in-out infinite;}
+.omok-page .bar-r{flex-wrap:wrap; justify-content:flex-end;}
+/* 오목은 모드 탭이 5개(🎯 연습 포함)라 헤더가 넓어요 — 남은 시간 칩을 윗줄에 따로 둔다 */
+html.bp-guard-play .omok-page .bar{height:auto; min-height:48px; flex-wrap:wrap; row-gap:4px;}
+html.bp-guard-play .omok-page .bar > .bp-sess{position:static; transform:none; margin:0 auto; order:-1; flex:1 1 100%; justify-content:center; display:flex;}
+@media (max-width:1100px){
+  .omok-page .bar{height:auto; min-height:48px; flex-wrap:wrap; row-gap:4px;}
+  .omok-page .panel{gap:5px;}
+  .omok-page .p-card{padding:6px 10px 7px;}
+  .omok-page .p-title{font-size:15.5px;}
+  .omok-page .turn-txt b{font-size:18px;}
+  .omok-page .pk-turnbox{margin-top:4px;}
+  .omok-page .pk-pill{margin-top:5px;}
+  .omok-page .pk-btnrow2{margin-top:5px;}
+  .omok-page .tiny-note{margin-top:4px;}
+  .omok-page .btn-sm{height:34px; font-size:14px;}
+  .omok-page .pk-skill{padding:6px 8px 7px; margin-top:6px;}
+}
+@media (max-width:880px){
+  html.bp-guard-play .omok-page .bar-r, .omok-page .bar-r{flex:1 1 100%; flex-wrap:wrap; justify-content:flex-end;}
+}
+/* 폰 세로(≤560): 바둑판을 화면 너비만큼 크게 위에 두고, 패널은 아래로 스크롤 */
+@media (max-width:560px){
+  .omok-page .stage{flex-direction:column; overflow-y:auto; gap:8px;}
+  .omok-page .ok-wrap{flex:none; width:100%;}
+  .omok-page .ok-board{height:auto; width:min(100%, 396px); flex:none; margin:0 auto;}
+  .omok-page .panel{width:100%; flex:none;}
+}
+
 /* =========================================================
    05. 틀린 그림 찾기 — 🌈 다양한 그림 장면
    ========================================================= */

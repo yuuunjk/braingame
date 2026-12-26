@@ -199,7 +199,7 @@
       tries++;
       if (swReady) { clearInterval(iv); return; }
       if (!window.caches || !caches.open) { if (tries > 40) clearInterval(iv); return; }
-      caches.open('bp-cache-v9').then(function (c) { return c.keys(); }).then(function (keys) {
+      caches.open('bp-cache-v10').then(function (c) { return c.keys(); }).then(function (keys) {
         var hasCore = keys.some(function (r) { return /poke-sprites\.js$/.test(r.url); }) && keys.some(function (r) { return /sw\.js$|index\.html\/?$/.test(r.url); });
         if (keys.length >= 36 && hasCore) { markReady(); clearInterval(iv); }
       }).catch(function () { }).then(function () { if (!navigator.serviceWorker.controller && tries > 20) { /* wait */ } });
@@ -346,8 +346,9 @@
         '</div>' +
         '<div class="timer-ctl" data-role="timerCtl"><span class="ic">⏱</span><span>시간 제한</span><span class="timer-val" data-role="timerVal">' + (def.timeLimit || 60) + '</span><button class="switch" type="button" data-role="switch" aria-label="시간 제한 켜고 끄기" aria-pressed="false"><i></i></button></div>';
     } else {
+      var modeList = def.modes || MODES;   /* 게임별 모드 목록(오목은 🎯 연습 포함) — 없으면 공통 MODES */
       rightHtml = '<div class="seg" data-role="mode" role="group" aria-label="대결 모드">' +
-        MODES.map(function (m) { return '<button class="seg-btn" type="button" data-mode="' + m.key + '" aria-pressed="false">' + m.label + '</button>'; }).join('') +
+        modeList.map(function (m) { return '<button class="seg-btn" type="button" data-mode="' + m.key + '" aria-pressed="false">' + m.label + '</button>'; }).join('') +
         '</div>' +
         '<div class="think-ctl"><span>🕰 생각 시간</span><div class="seg" data-role="think" role="group" aria-label="생각 시간">' +
         THINKS.map(function (t) { return '<button class="seg-btn" type="button" data-think="' + t.key + '" aria-pressed="false">' + t.label + '</button>'; }).join('') +
@@ -588,7 +589,7 @@
           '</div>';
       };
       api.record = function (r) { addRecord(id, api.mode, r); refreshRec(); return recordOf(id, api.mode); };
-      api.modeLabel = function (m) { for (var i = 0; i < MODES.length; i++) if (MODES[i].key === m) return MODES[i].label; return m; };
+      api.modeLabel = function (m) { var list = def.modes || MODES; for (var i = 0; i < list.length; i++) if (list[i].key === m) return list[i].label; return m; };
       function refreshRec() {
         var rec = recordOf(id, api.mode);
         $$('[data-bp-rec-w]', stage).forEach(function (el) { el.textContent = rec.w; });
