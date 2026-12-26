@@ -2236,34 +2236,38 @@ body.bp-rest-open{overflow:hidden;}
 .bpg-end{text-align:center;}
 .bpg-end .bpg-btn.big{display:block; margin:14px auto 0; width:min(200px, 100%);}
 
-/* 상단 남은 시간 ⏳ MM:SS (넓은 화면: 상단 가운데 고정) */
+/* 상단 남은 시간 ⏳ MM:SS — 홈(.home-chips)과 게임 바(.bar-r) 맨 앞에 정렬 */
 .bp-sess{
-  position:fixed; top:9px; left:50%; transform:translateX(-50%); z-index:800;
-  display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 14px;
-  border-radius:99px; background:#fff; color:#8a5200; border:2px solid #ffd877;
-  box-shadow:0 2px 0 rgba(24,40,90,.10), 0 6px 14px rgba(30,50,110,.16);
-  font-size:14px; font-weight:800; white-space:nowrap; pointer-events:none;
+  position:static; transform:none; flex:none;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  height:30px; padding:0 12px;
+  border-radius:99px; background:#fff; color:#8a5200; border:1.5px solid #ffd877;
+  box-shadow:0 1px 0 rgba(24,40,90,.08);
+  font-size:12.5px; font-weight:800; line-height:1; white-space:nowrap; pointer-events:none;
 }
-.bp-sess .bp-sess-ic{font-size:15px; line-height:1;}
-.bp-sess b{font-family:'Jua','Noto Color Emoji',sans-serif; font-weight:400; font-size:19px; line-height:1; color:#d9483b; font-variant-numeric:tabular-nums; letter-spacing:.4px;}
+.bp-sess .bp-sess-ic{font-size:14px; line-height:1;}
+.bp-sess b{font-family:'Jua','Noto Color Emoji',sans-serif; font-weight:400; font-size:16px; line-height:1; color:#d9483b; font-variant-numeric:tabular-nums; letter-spacing:.4px;}
 .bp-sess.low{background:#fff1ee; border-color:#ffb3a3; color:#b9382a;}
 .bp-sess.low b{color:#c62828;}
+.game-page .bar-r .bp-sess{height:38px; padding:0 13px; border-radius:14px; box-shadow:var(--shadow-soft);}
+.game-page .bar-r .bp-sess b{font-size:18px;}
 
 @media (max-width:1100px){
+  .bp-sess{height:27px; padding:0 9px; font-size:11px;}
+  .bp-sess b{font-size:14px;}
+  .game-page .bar-r .bp-sess{height:34px; padding:0 10px;}
+  .game-page .bar-r .bp-sess b{font-size:15.5px;}
   .bpg-card{padding:16px 20px 16px;}
   .bpg-emoji{width:60px; height:60px; font-size:30px;}
   .bpg-card h2{font-size:27px;}
   .bpg-pad button{height:46px; font-size:22px;}
   .bpg-val b{font-size:54px;}
 }
-/* 태블릿 세로(≤880): 남은 시간을 헤더 맨 윗줄 한 줄로 (헤더와 겹침 없음) */
+/* 태블릿 세로(≤880): 홈 칩 줄바꿈 정돈, 게임 헤더 자연 줄바꿈 */
 @media (max-width:880px){
-  .bp-sess{position:static; transform:none; height:28px; padding:0 12px; font-size:13px; margin:0 auto;}
-  .bp-sess b{font-size:17px;}
-  html.bp-guard-play .home-top{height:auto; flex-wrap:wrap; row-gap:4px;}
-  html.bp-guard-play .home-top > .bp-sess{flex:1 1 100%; order:-1; justify-content:center; display:flex;}
+  .home-top{height:auto; flex-wrap:wrap; row-gap:6px;}
+  .home-chips{flex-wrap:wrap; justify-content:flex-end;}
   html.bp-guard-play .game-page .bar{height:auto; flex-wrap:wrap; row-gap:4px;}
-  html.bp-guard-play .game-page .bar > .bp-sess{flex:1 1 100%; order:-1; justify-content:center; display:flex;}
 }
 /* 좁은 화면(폰) */
 @media (max-width:560px){

@@ -731,9 +731,10 @@
   function removeChips() { $$('.bp-sess').forEach(function (el) { el.remove(); }); }
   function injectChip() {
     if (!sessionActive()) { removeChips(); return; }
-    var homeTop = document.querySelector('#app .home-top');
-    var bar = homeTop ? null : document.querySelector('#app .bar');
-    var host = homeTop || bar;
+    var homeChips = document.querySelector('#app .home-top .home-chips');
+    var barR = homeChips ? null : document.querySelector('#app .bar .bar-r');
+    var bar = (homeChips || barR) ? null : document.querySelector('#app .bar');
+    var host = homeChips || barR || bar || document.querySelector('#app .home-top');
     if (!host) return;
     var el = $('.bp-sess');
     if (!el || el.parentNode !== host) {
@@ -743,7 +744,7 @@
       el.setAttribute('role', 'timer');
       el.setAttribute('aria-label', '남은 놀이 시간');
       el.innerHTML = '<span class="bp-sess-ic" aria-hidden="true">⏳</span><b data-bp-sess-t>--:--</b>';
-      if (bar) bar.insertBefore(el, bar.firstChild); else host.appendChild(el);
+      if (homeChips || barR || bar) host.insertBefore(el, host.firstChild); else host.appendChild(el);
     }
     updateChip();
   }
