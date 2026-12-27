@@ -354,7 +354,7 @@
         '</div>' +
         '<div class="timer-ctl" data-role="timerCtl"><span class="ic">⏱</span><span>시간 제한</span><span class="timer-val" data-role="timerVal">' + (def.timeLimit || 60) + '</span><button class="switch" type="button" data-role="switch" aria-label="시간 제한 켜고 끄기" aria-pressed="false"><i></i></button></div>';
     } else {
-      var modeList = def.modes || MODES;   /* 게임별 모드 목록(오목은 🎯 연습 포함) — 없으면 공통 MODES */
+      var modeList = def.modes || MODES;   /* 게임별 모드 목록이 있으면 그걸, 없으면 공통 MODES */
       rightHtml = '<div class="seg" data-role="mode" role="group" aria-label="대결 모드">' +
         modeList.map(function (m) { return '<button class="seg-btn" type="button" data-mode="' + m.key + '" aria-pressed="false">' + m.label + '</button>'; }).join('') +
         '</div>' +
