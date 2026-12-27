@@ -199,9 +199,17 @@
       tries++;
       if (swReady) { clearInterval(iv); return; }
       if (!window.caches || !caches.open) { if (tries > 40) clearInterval(iv); return; }
-      caches.open('bp-cache-v11').then(function (c) { return c.keys(); }).then(function (keys) {
-        var hasCore = keys.some(function (r) { return /poke-sprites\.js$/.test(r.url); }) && keys.some(function (r) { return /sw\.js$|index\.html\/?$/.test(r.url); });
-        if (keys.length >= 36 && hasCore) { markReady(); clearInterval(iv); }
+      /* 현재 서비스 워커가 채우는 bp-cache-v* 를 이름에 박지 않고 찾아본다 —
+         캐시 이름을 올릴 때마다 이 상수가 옛 이름으로 남아 '오프라인 준비 중…'에 머무는 일이 없게 */
+      caches.keys().then(function (names) {
+        var list = (names || []).filter(function (n) { return /^bp-cache-/.test(n); });
+        return Promise.all(list.map(function (n) { return caches.open(n).then(function (c) { return c.keys(); }); }));
+      }).then(function (lists) {
+        var ok = (lists || []).some(function (keys) {
+          var hasCore = keys.some(function (r) { return /poke-sprites\.js$/.test(r.url); }) && keys.some(function (r) { return /sw\.js$|index\.html\/?$/.test(r.url); });
+          return keys.length >= 36 && hasCore;
+        });
+        if (ok) { markReady(); clearInterval(iv); }
       }).catch(function () { }).then(function () { if (!navigator.serviceWorker.controller && tries > 20) { /* wait */ } });
       if (tries > 60) clearInterval(iv);
     }, 500);

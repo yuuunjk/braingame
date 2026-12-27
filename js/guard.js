@@ -10,10 +10,11 @@
      비상 번호는 내부에서만 통과하며 화면·안내 문구·placeholder 어디에도 쓰지 않는다.
    · 풀리면 바로 게임 목록이 아니라 '이번 회차 시간(1~30분)' 화면 → [놀이 시작!] → 상단 ⏳ MM:SS.
      0초가 되면 진행 중인 게임을 멈추고 종료 안내 → 다시 부모 잠금.
-   · 원격 해제: routine-check 가 드라이브 신호 파일(2099-12-31) state.ctl.cmds 에 남기는
-     { id, ts, at, targetDate, kind:'brain_unlock' } 를 5초마다(잠금 화면·백그라운드에서도) 읽어
-     잠금을 바로 푼다. 같은 id 는 한 번만 적용하고, 확인 파일(2099-12-30)의 ctl 배열에 id 를 적는다.
-     화면 복귀(visibilitychange · focus) 와 online 이벤트에서는 즉시 한 번 더 확인한다.
+   · 원격 잠금/해제: routine-check 가 드라이브 신호 파일(2099-12-31) state.ctl.cmds 에 남기는
+     { id, ts, at, targetDate, kind:'brain_unlock' | 'brain_lock' } 를 5초마다(잠금 화면·백그라운드에서도) 읽어
+     잠금을 바로 풀거나 잠근다(새로고침 없이 화면 전환). 같은 id 는 한 번만 적용하고, 확인 파일(2099-12-30)의
+     ctl 배열에 id 를 적는다. 화면 복귀(visibilitychange · focus) 와 online 이벤트에서는 즉시 한 번 더 확인한다.
+     brain_lock — 놀이 세션·시간 고르기 창·원격 해제 시간을 비우고 열려 있던 게임을 닫아 잠금 게이트를 바로 덮는다.
    ========================================================= */
 (function () {
   'use strict';
@@ -770,7 +771,7 @@
   function setMsg(el, txt) { if (el) el.textContent = txt || ''; }
   function execState(txt) {
     var s = $('#bpExecState', elSet); if (!s) return;
-    s.textContent = txt || (cfg.execUrl ? '연결됨 · 원격 잠금 해제 신호를 5초마다 확인해요' : '아직 연결 전이에요');
+    s.textContent = txt || (cfg.execUrl ? '연결됨 · 원격 잠금/해제 신호를 5초마다 확인해요' : '아직 연결 전이에요');
     s.setAttribute('data-k', cfg.execUrl ? 'ok' : '');
   }
   function bindSettings() {
@@ -788,10 +789,10 @@
     if (act === 'saveexec') {
       var inp = $('#bpExecIn', elSet);
       var u = String((inp && inp.value) || '').trim();
-      if (!u) { cfg.execUrl = ''; save(); execState('주소를 비웠어요 · 원격 잠금 해제를 멈춰요'); setMsg($('#bpSetMsg', elSet), ''); return; }
+      if (!u) { cfg.execUrl = ''; save(); execState('주소를 비웠어요 · 원격 잠금/해제를 멈춰요'); setMsg($('#bpSetMsg', elSet), ''); return; }
       if (!validExec(u)) { execState('https://script.google.com/… 주소를 넣어 주세요'); var s = $('#bpExecState', elSet); if (s) s.setAttribute('data-k', 'err'); return; }
       cfg.execUrl = u; save(); if (inp) inp.value = u;
-      execState('저장했어요 · 원격 잠금 해제 신호를 5초마다 확인해요');
+      execState('저장했어요 · 원격 잠금/해제 신호를 5초마다 확인해요');
       setMsg($('#bpSetMsg', elSet), '');
       lastPoll = 0;
       pollRemote(true);
@@ -934,30 +935,47 @@
     });
   }
   function handleRemoteCmds(cmds) {
-    var got = [], wantUnlock = false;
-    cmds.forEach(function (c) {
-      if (!c || c.kind !== 'brain_unlock' || typeof c.id !== 'string' || !c.id) return;
-      var id = String(c.id);
-      if (cfg.seen.indexOf(id) >= 0) return;       // 같은 id 는 한 번만
-      cfg.seen.push(id);
-      got.push(id);
-      if (String(c.targetDate || '') !== todayISO()) return;   // 날짜가 지난 명령은 버린다
-      if (!sessionActive()) wantUnlock = true;                 // 노는 중이면 세션은 그대로 두고 확인만
-    });
+    var got = [], act = null;
+    /* 같은 폴링 안에 여러 개가 있으면 시각 순으로 처리해 마지막 명령이 이긴다 */
+    cmds.slice().sort(function (a, b) { return Number((a && a.ts) || 0) - Number((b && b.ts) || 0); })
+      .forEach(function (c) {
+        if (!c || (c.kind !== 'brain_unlock' && c.kind !== 'brain_lock') || typeof c.id !== 'string' || !c.id) return;
+        var id = String(c.id);
+        if (cfg.seen.indexOf(id) >= 0) return;       // 같은 id 는 한 번만
+        cfg.seen.push(id);
+        got.push(id);
+        if (String(c.targetDate || '') !== todayISO()) return;   // 날짜가 지난 명령은 버린다
+        act = (c.kind === 'brain_lock') ? 'lock' : 'unlock';
+      });
     if (!got.length) return;
     if (cfg.seen.length > SEEN_MAX) cfg.seen = cfg.seen.slice(-SEEN_MAX);
-    if (wantUnlock) {
-      cfg.unlockedUntil = now() + UNLOCK_MS;
-      save();
-      endHide();
-      settingsClose();
-      pickNote('부모님이 열어 주셨어요! ⏳ <b>30분</b>까지 놀 수 있어요');
-      setPick(lastPick);
-      applyScreen();
-    } else {
-      save();
-    }
+    if (act === 'lock') {
+      remoteLockNow();
+    } else if (act === 'unlock') {
+      if (!sessionActive()) {                                    // 노는 중이면 세션은 그대로 두고 확인만
+        cfg.unlockedUntil = now() + UNLOCK_MS;
+        save();
+        endHide();
+        settingsClose();
+        pickNote('부모님이 열어 주셨어요! ⏳ <b>30분</b>까지 놀 수 있어요');
+        setPick(lastPick);
+        applyScreen();
+      } else save();
+    } else save();
     ackRemote(got);
+  }
+  /* 원격 잠금 — 놀이 세션·시간 고르는 창·원격 해제 시간을 바로 비우고, 열려 있던 게임을 닫아
+     새로고침 없이 잠금 게이트를 덮는다 (brain_lock) */
+  function remoteLockNow() {
+    cfg.unlockedUntil = 0; cfg.sessionEndAt = 0; cfg.sessionTotal = 0; cfg.sessionMin = 0;
+    save();
+    settingsClose();
+    endHide();
+    removeChips();
+    try { if (window.BP && BP.restStopNow) BP.restStopNow(); } catch (e) { }
+    try { if (window.BP && BP.forceHome) BP.forceHome(); } catch (e) { }
+    applyScreen();
+    resetLock();
   }
   function ackRemote(ids) {
     if (!cfg.execUrl || !ids || !ids.length) return;
