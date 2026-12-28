@@ -2362,6 +2362,11 @@ body.bp-rest-open{overflow:hidden;}
 #bpLock .bpl-emblem svg{width:26px; height:26px;}
 #bpLock .bpl-panel h2{font-family:'Jua','Noto Color Emoji','Noto Sans CJK KR',sans-serif; font-weight:400; font-size:29px; line-height:1.2; color:#4a3120; margin-top:11px; letter-spacing:-.4px;}
 #bpLock .bpl-panel-sub{margin-top:3px; font-size:13.5px; font-weight:800; color:#a08366;}
+/* 오늘 허용 시간을 다 썼을 때 — 잠금 화면 안내를 "오늘 30분 다 썼어요" 로 바꾸고 살짝 강조 */
+#bpLock.bp-exhausted .bpl-panel-sub{color:#b0623d;}
+#bpLock.bp-exhausted .bpl-panel h2{color:#7a4630;}
+#bpLock.bp-exhausted .bpl-copy h2{color:#7a4630;}
+#bpLock.bp-exhausted .bpl-copy p{color:#8a5f45;}
 
 /* 비밀번호 | 패턴 세그먼트 */
 #bpLock .bpl-tabs{

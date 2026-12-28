@@ -10,11 +10,17 @@
      비상 번호는 내부에서만 통과하며 화면·안내 문구·placeholder 어디에도 쓰지 않는다.
    · 풀리면 바로 게임 목록이 아니라 '이번 회차 시간(1~30분)' 화면 → [놀이 시작!] → 상단 ⏳ MM:SS.
      0초가 되면 진행 중인 게임을 멈추고 종료 안내 → 다시 부모 잠금.
-   · 원격 잠금/해제: routine-check 가 드라이브 신호 파일(2099-12-31) state.ctl.cmds 에 남기는
-     { id, ts, at, targetDate, kind:'brain_unlock' | 'brain_lock' } 를 5초마다(잠금 화면·백그라운드에서도) 읽어
-     잠금을 바로 풀거나 잠근다(새로고침 없이 화면 전환). 같은 id 는 한 번만 적용하고, 확인 파일(2099-12-30)의
-     ctl 배열에 id 를 적는다. 화면 복귀(visibilitychange · focus) 와 online 이벤트에서는 즉시 한 번 더 확인한다.
+   · 원격 잠금/해제·시간 연장: routine-check 가 드라이브 신호 파일(2099-12-31) state.ctl.cmds 에 남기는
+     { id, ts, at, targetDate, kind:'brain_unlock' | 'brain_lock' | 'brain_extend', minutes? } 를 5초마다
+     (잠금 화면·백그라운드에서도) 읽어 잠금을 바로 풀거나 잠그거나 오늘 허용 시간을 늘린다(새로고침 없이 화면 전환).
+     같은 id 는 한 번만 적용하고, 확인 파일(2099-12-30)의 ctl 배열에 id 를 적는다. 화면 복귀(visibilitychange · focus)
+     와 online 이벤트에서는 즉시 한 번 더 확인한다.
      brain_lock — 놀이 세션·시간 고르기 창·원격 해제 시간을 비우고 열려 있던 게임을 닫아 잠금 게이트를 바로 덮는다.
+     brain_extend — 오늘 허용 시간(기본 30분 + extraMin)에 minutes 를 더한다. 잠겨 있었어도 시간 고르기 창을 열어 준다.
+   · 오늘 사용 시간(날짜별): 기본 허용 30분 + 부모 연장분(extraMin). 놀이 세션 중 tick 이 실제 사용 시간을
+     dayUsedMs 에 쌓고, 0 이 되면 종료 안내 → 잠금. 날이 바뀌면(dayKey) 사용 시간·연장분을 0 으로 되돌린다.
+     오늘 사용량({ day, todayUsedMin, todayLimitMin, extraMin, remainingMin, playing, ... })은 확인 파일(2099-12-30)의
+     state.bg 에 적어 루틴체크가 읽는다 — 놀이 중 10초마다 · 상태가 바뀔 때마다 · 명령 확인(ack)과 한 번에 쓴다.
    ========================================================= */
 (function () {
   'use strict';
@@ -29,11 +35,13 @@
   var MIN_MIN = 1, MAX_MIN = 30, DEF_MIN = 10;
   var PICK_STEPS = [5, 10, 15, 20, 25, 30];
   var SEEN_MAX = 80;
+  var BASE_DAY_MIN = 30;               // 오늘 기본 허용 시간(분) — 부모 연장분(extraMin)이 더해진다
+  var MAX_EXTRA_MIN = 120;             // 부모 원격 연장 합계 상한(분)
   var EMERGENCY = '1004';              // 내부 전용 — 절대 화면·문구에 쓰지 않는다
 
   /* ---------- storage ---------- */
   function blank() {
-    return { v: 1, pin: '', pat: '', execUrl: '', unlockedUntil: 0, sessionEndAt: 0, sessionTotal: 0, sessionMin: 0, seen: [] };
+    return { v: 1, pin: '', pat: '', execUrl: '', unlockedUntil: 0, sessionEndAt: 0, sessionTotal: 0, sessionMin: 0, seen: [], dayKey: '', dayUsedMs: 0, extraMin: 0 };
   }
   var cfg = load();
   function load() {
@@ -49,6 +57,9 @@
         c.sessionTotal = Math.max(0, Number(o.sessionTotal) || 0);
         c.sessionMin = Math.max(0, Math.min(MAX_MIN, Math.trunc(Number(o.sessionMin) || 0)));
         c.seen = Array.isArray(o.seen) ? o.seen.map(String).slice(-SEEN_MAX) : [];
+        c.dayKey = typeof o.dayKey === 'string' ? o.dayKey : '';
+        c.dayUsedMs = Math.max(0, Number(o.dayUsedMs) || 0);
+        c.extraMin = Math.max(0, Math.min(MAX_EXTRA_MIN, Math.trunc(Number(o.extraMin) || 0)));
       }
     } catch (e) { c = blank(); }
     return c;
@@ -79,17 +90,36 @@
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
   /* ---------- state ---------- */
+  function dayLimitMin() { return BASE_DAY_MIN + (Number(cfg.extraMin) || 0); }
+  function dayLimitMs() { return dayLimitMin() * 60000; }
+  /* 날짜가 바뀌면 오늘 사용 시간·연장분을 0 으로 되돌린다 */
+  function rollDay() {
+    var t = todayISO();
+    if (cfg.dayKey !== t) {
+      cfg.dayKey = t; cfg.dayUsedMs = 0; cfg.extraMin = 0;
+      save();
+      return true;
+    }
+    return false;
+  }
+  function dayRemainingMs() { return Math.max(0, dayLimitMs() - cfg.dayUsedMs); }
+  function dayUsedMin() { return Math.floor(Math.min(dayLimitMs(), Math.max(0, cfg.dayUsedMs)) / 60000); }
+  function dayRemainingMin() { return Math.max(0, dayLimitMin() - dayUsedMin()); }
+  function pickMaxMin() { return Math.max(0, Math.min(MAX_MIN, Math.floor(dayRemainingMs() / 60000))); }
+  function dayExhausted() { return dayRemainingMs() <= 0; }
   function sessionLeft() { return Math.max(0, cfg.sessionEndAt - now()); }
   function sessionActive() { return sessionLeft() > 0; }
   function unlockWindow() { return cfg.unlockedUntil > now(); }
   function screenState() {
     if (sessionActive()) return 'play';
+    if (dayExhausted()) return 'lock';       // 오늘 허용 시간을 다 썼어요 — 부모 연장을 기다린다
     if (unlockWindow()) return 'pick';
     return 'lock';
   }
 
   /* ---------- DOM ---------- */
   var elLock, elPick, elSet, elAsk, elPatSet, elEnd;
+  var lockDef = null;          // 잠금 화면 기본 문구(오늘 다 썼을 때 바꿔 끼우려고 기억)
   var built = false;
   var settingsOpen = false;
   var endOpen = false;
@@ -349,6 +379,8 @@
       '</div>' +
       '</section>' +
       '</div>';
+    var lockSubEl = $('.bpl-panel-sub', elLock), lockH2El = $('.bpl-welcome h2', elLock), lockPEl = $('.bpl-welcome p', elLock);
+    lockDef = { sub: lockSubEl.textContent, h2: lockH2El.textContent, p: lockPEl.innerHTML, els: { sub: lockSubEl, h2: lockH2El, p: lockPEl } };
 
     /* 2) 시간 고르기 */
     elPick = document.createElement('div');
@@ -398,7 +430,7 @@
       '<button type="button" class="bpg-btn" data-bpg-act="editpat">변경</button>' +
       '</div>' +
       '<div class="bpg-srow bpg-scol">' +
-      '<div class="bpg-st"><b>☁️ 원격 연결 주소</b><span>루틴 확인 앱이 보내는 잠금 해제 신호를 5초마다 확인해요. 주소를 넣으면 엄마 폰에서 잠금을 열 수 있어요.</span></div>' +
+      '<div class="bpg-st"><b>☁️ 원격 연결 주소</b><span>루틴 확인 앱이 보내는 잠금·해제·시간 연장 신호를 5초마다 확인하고, 오늘 사용 시간을 루틴 확인 앱에 보내요. 주소를 넣으면 엄마 폰에서 잠금과 시간을 조절할 수 있어요.</span></div>' +
       '<div class="bpg-exrow">' +
       '<input type="url" class="bpg-in" id="bpExecIn" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="원격 연결 주소">' +
       '<button type="button" class="bpg-btn go" data-bpg-act="saveexec">저장</button>' +
@@ -611,17 +643,31 @@
   /* ---------- 시간 고르기 ---------- */
   var pickMin = DEF_MIN;
   function setPick(min) {
-    pickMin = Math.max(MIN_MIN, Math.min(MAX_MIN, Math.round(Number(min) || DEF_MIN)));
+    var maxPick = pickMaxMin();
+    var hi = maxPick > 0 ? maxPick : MIN_MIN;
+    pickMin = Math.max(MIN_MIN, Math.min(hi, Math.round(Number(min) || DEF_MIN)));
     lastPick = pickMin;
     var v = $('#bpPickVal', elPick); if (v) v.textContent = pickMin;
-    $$('.bpg-chip', elPick).forEach(function (c) { var on = +c.getAttribute('data-bp-min') === pickMin; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $$('.bpg-chip', elPick).forEach(function (c) {
+      var m = +c.getAttribute('data-bp-min');
+      var ok = m <= maxPick;
+      c.disabled = !ok;
+      var on = ok && m === pickMin;
+      c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     var minus = $('[data-bp-adj="-1"]', elPick), plus = $('[data-bp-adj="1"]', elPick);
     if (minus) minus.disabled = pickMin <= MIN_MIN;
-    if (plus) plus.disabled = pickMin >= MAX_MIN;
+    if (plus) plus.disabled = pickMin >= hi;
+  }
+  /* 오늘 남은 시간을 함께 알려 준다 (기본 30분 + 부모 연장분) */
+  function defaultPickNote() {
+    var rem = dayRemainingMin(), max = pickMaxMin();
+    if (max >= MAX_MIN) return '한 번에 <b>' + MAX_MIN + '분</b>까지 놀 수 있어요 · 오늘 남은 시간 <b>' + rem + '분</b>';
+    return '오늘 남은 시간이 <b>' + rem + '분</b> 남았어요 · 한 번에 <b>' + max + '분</b>까지';
   }
   function pickNote(txt) {
     var n = $('#bpPickNote', elPick); if (!n) return;
-    n.innerHTML = txt || ('한 번에 <b>' + MAX_MIN + '분</b>까지 놀 수 있어요');
+    n.innerHTML = txt || defaultPickNote();
   }
   function bindPick() {
     $$('.bpg-chip', elPick).forEach(function (c) {
@@ -636,27 +682,50 @@
   }
 
   /* ---------- 전환 ---------- */
-  function openUnlock(remote) {
+  function openUnlock(remote, noteHtml) {
+    rollDay();
+    if (dayRemainingMs() <= 0) {
+      lockErr('오늘 ' + dayLimitMin() + '분 다 썼어요 · 루틴체크에서 시간을 늘려 주세요');
+      applyScreen();
+      return;
+    }
     cfg.unlockedUntil = now() + UNLOCK_MS;
     save();
     endHide();
     settingsClose();
-    if (remote) pickNote('부모님이 열어 주셨어요! ⏳ <b>30분</b>까지 놀 수 있어요');
-    else pickNote('');
-    setPick(lastPick);
+    setPick(Math.min(lastPick || DEF_MIN, pickMaxMin()));
+    pickNote(noteHtml || '');
     applyScreen();
   }
   function startSession(min) {
-    min = Math.max(MIN_MIN, Math.min(MAX_MIN, Math.round(Number(min) || DEF_MIN)));
+    rollDay();
+    var maxPick = pickMaxMin();
+    if (maxPick < MIN_MIN) { applyScreen(); return; }
+    var hi = Math.min(MAX_MIN, maxPick);
+    min = Math.max(MIN_MIN, Math.min(hi, Math.round(Number(min) || DEF_MIN)));
     cfg.sessionMin = min;
     cfg.sessionTotal = min * 60000;
     cfg.sessionEndAt = now() + cfg.sessionTotal;
     cfg.unlockedUntil = 0;
+    lastTickAt = now(); lastSaveAt = now();
     save();
     settingsClose();
     applyScreen();
     injectChip();
+    pushStatus();
     try { if (window.BP && BP.restStartNow) BP.restStartNow(); } catch (e) { }
+  }
+  function paintEndText() {
+    if (!elEnd) return;
+    var tEl = $('#bpEndTitle', elEnd), sEl = $('.bpg-sub', elEnd);
+    if (!tEl || !sEl) return;
+    if (dayExhausted()) {
+      tEl.textContent = '오늘 ' + dayLimitMin() + '분 다 썼어요';
+      sEl.innerHTML = '부모님이 시간을 늘려 주시면 더 놀 수 있어요 😊<br>루틴체크에서 ＋10분 · ＋20분 · ＋30분을 눌러 주세요';
+    } else {
+      tEl.textContent = '놀이 시간이 끝났어요!';
+      sEl.innerHTML = '오늘은 여기까지! 더 놀고 싶으면<br>부모님께 다시 열어 달라고 해요 😊';
+    }
   }
   function endSession() {
     cfg.sessionEndAt = 0; cfg.sessionTotal = 0; cfg.unlockedUntil = 0;
@@ -665,10 +734,12 @@
     forceHome();
     removeChips();
     endOpen = true;
+    paintEndText();
     applyScreen();
     elEnd.hidden = false;
     var ok = $('[data-bpg-act="endok"]', elEnd);
     try { ok.focus({ preventScroll: true }); } catch (e) { }
+    pushStatus();
   }
   function endHide() { endOpen = false; if (elEnd) elEnd.hidden = true; }
   function lockNow(msg) {
@@ -679,6 +750,7 @@
     removeChips();
     applyScreen();
     if (msg) lockErr(msg);
+    pushStatus();
   }
 
   /* ---------- 화면 맞추기 ---------- */
@@ -689,6 +761,17 @@
   function forceHome() {
     if (!currentRoute()) return;
     if (window.BP && BP.forceHome) BP.forceHome(); else location.hash = '#/';
+  }
+  function paintLockText() {
+    if (!lockDef) return;
+    var ex = dayExhausted();
+    elLock.classList.toggle('bp-exhausted', !!ex);
+    elLock.setAttribute('data-exhausted', ex ? '1' : '0');
+    lockDef.els.sub.textContent = ex ? ('오늘 ' + dayLimitMin() + '분 다 썼어요') : lockDef.sub;
+    lockDef.els.h2.textContent = ex ? '오늘 놀이 시간을 다 썼어요' : lockDef.h2;
+    lockDef.els.p.innerHTML = ex
+      ? ('오늘 ' + dayLimitMin() + '분을 다 썼어요.<br>부모님이 루틴체크에서 시간을 늘려 주시면 더 놀 수 있어요.')
+      : lockDef.p;
   }
   function applyScreen() {
     if (!built) return;
@@ -701,6 +784,7 @@
     html.classList.toggle('bp-guard-play', st === 'play');
     if (st === 'lock') {
       if (judge !== 'lock') resetLock();
+      paintLockText();
       elLock.hidden = false;
     } else {
       elLock.hidden = true;
@@ -771,7 +855,7 @@
   function setMsg(el, txt) { if (el) el.textContent = txt || ''; }
   function execState(txt) {
     var s = $('#bpExecState', elSet); if (!s) return;
-    s.textContent = txt || (cfg.execUrl ? '연결됨 · 원격 잠금/해제 신호를 5초마다 확인해요' : '아직 연결 전이에요');
+    s.textContent = txt || (cfg.execUrl ? '연결됨 · 원격 잠금·해제·시간 연장 신호를 5초마다 확인해요' : '아직 연결 전이에요');
     s.setAttribute('data-k', cfg.execUrl ? 'ok' : '');
   }
   function bindSettings() {
@@ -792,10 +876,11 @@
       if (!u) { cfg.execUrl = ''; save(); execState('주소를 비웠어요 · 원격 잠금/해제를 멈춰요'); setMsg($('#bpSetMsg', elSet), ''); return; }
       if (!validExec(u)) { execState('https://script.google.com/… 주소를 넣어 주세요'); var s = $('#bpExecState', elSet); if (s) s.setAttribute('data-k', 'err'); return; }
       cfg.execUrl = u; save(); if (inp) inp.value = u;
-      execState('저장했어요 · 원격 잠금/해제 신호를 5초마다 확인해요');
+      execState('저장했어요 · 원격 잠금·해제·시간 연장 신호를 5초마다 확인해요');
       setMsg($('#bpSetMsg', elSet), '');
       lastPoll = 0;
       pollRemote(true);
+      pushStatus();
       return;
     }
   }
@@ -908,16 +993,16 @@
     timer = setTimeout(function () { finish(false, null, 'timeout'); }, JSONP_TIMEOUT);
     document.head.appendChild(s);
   }
-  function postSave(day, bodyObj) {
-    if (!cfg.execUrl) return;
+  function postSave(day, bodyObj, done) {
+    if (!cfg.execUrl) { if (done) done(false); return; }
     try {
       var url = endpoint({ action: 'backupSave', day: day, _: now() });
       fetch(url, {
         method: 'POST', mode: 'no-cors', cache: 'no-store', keepalive: true,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(bodyObj)
-      }).catch(function () { });
-    } catch (e) { }
+      }).then(function () { if (done) done(true); }).catch(function () { if (done) done(false); });
+    } catch (e) { if (done) done(false); }
   }
   function pollRemote(force) {
     if (!cfg.execUrl || pollBusy) return;
@@ -935,34 +1020,57 @@
     });
   }
   function handleRemoteCmds(cmds) {
-    var got = [], act = null;
+    var got = [], todays = [];
     /* 같은 폴링 안에 여러 개가 있으면 시각 순으로 처리해 마지막 명령이 이긴다 */
     cmds.slice().sort(function (a, b) { return Number((a && a.ts) || 0) - Number((b && b.ts) || 0); })
       .forEach(function (c) {
-        if (!c || (c.kind !== 'brain_unlock' && c.kind !== 'brain_lock') || typeof c.id !== 'string' || !c.id) return;
+        if (!c || (c.kind !== 'brain_unlock' && c.kind !== 'brain_lock' && c.kind !== 'brain_extend') || typeof c.id !== 'string' || !c.id) return;
         var id = String(c.id);
         if (cfg.seen.indexOf(id) >= 0) return;       // 같은 id 는 한 번만
         cfg.seen.push(id);
         got.push(id);
         if (String(c.targetDate || '') !== todayISO()) return;   // 날짜가 지난 명령은 버린다
-        act = (c.kind === 'brain_lock') ? 'lock' : 'unlock';
+        todays.push(c);
       });
     if (!got.length) return;
     if (cfg.seen.length > SEEN_MAX) cfg.seen = cfg.seen.slice(-SEEN_MAX);
-    if (act === 'lock') {
-      remoteLockNow();
-    } else if (act === 'unlock') {
-      if (!sessionActive()) {                                    // 노는 중이면 세션은 그대로 두고 확인만
-        cfg.unlockedUntil = now() + UNLOCK_MS;
-        save();
-        endHide();
-        settingsClose();
-        pickNote('부모님이 열어 주셨어요! ⏳ <b>30분</b>까지 놀 수 있어요');
-        setPick(lastPick);
-        applyScreen();
-      } else save();
-    } else save();
+    rollDay();
+    todays.forEach(function (c) {
+      if (c.kind === 'brain_lock') remoteLockNow();
+      else if (c.kind === 'brain_unlock') applyRemoteUnlock();
+      else if (c.kind === 'brain_extend') applyRemoteExtend(c);
+    });
+    save();
+    statusDirty = true;
     ackRemote(got);
+  }
+  /* 부모가 원격으로 열어 줌 — 노는 중이면 세션은 그대로 두고, 오늘 시간을 다 썼으면 잠금을 유지한다 */
+  function applyRemoteUnlock() {
+    if (sessionActive()) return;
+    if (dayRemainingMs() <= 0) { applyScreen(); return; }
+    cfg.unlockedUntil = now() + UNLOCK_MS;
+    endHide();
+    settingsClose();
+    setPick(Math.min(lastPick || DEF_MIN, pickMaxMin()));
+    pickNote('부모님이 열어 주셨어요! 오늘 남은 시간 <b>' + dayRemainingMin() + '분</b>');
+    applyScreen();
+  }
+  /* 부모가 원격으로 ＋10/20/30분 — 오늘 허용 시간(extraMin)을 늘린다.
+     잠겨 있던 상태(오늘 다 썼어요)여도 시간 고르기 창을 바로 열어 새로고침 없이 이어서 놀 수 있게 한다 */
+  function applyRemoteExtend(c) {
+    var add = Math.max(0, Math.min(MAX_EXTRA_MIN, Math.round(Number(c.minutes) || 0)));
+    var prevExtra = cfg.extraMin;
+    cfg.extraMin = Math.max(0, Math.min(MAX_EXTRA_MIN, prevExtra + add));
+    var added = cfg.extraMin - prevExtra;
+    if (added <= 0) { applyScreen(); return; }
+    if (!sessionActive()) {
+      cfg.unlockedUntil = now() + UNLOCK_MS;
+      endHide();
+      settingsClose();
+      setPick(Math.min(lastPick || DEF_MIN, pickMaxMin()));
+      pickNote('부모님이 <b>＋' + added + '분</b> 늘려 주셨어요! 오늘 남은 시간 <b>' + dayRemainingMin() + '분</b>');
+    }
+    applyScreen();
   }
   /* 원격 잠금 — 놀이 세션·시간 고르는 창·원격 해제 시간을 바로 비우고, 열려 있던 게임을 닫아
      새로고침 없이 잠금 게이트를 덮는다 (brain_lock) */
@@ -977,23 +1085,70 @@
     applyScreen();
     resetLock();
   }
+
+  /* ---------- 오늘 사용 시간 보고 · 원격 명령 확인(ack) — 확인 파일(2099-12-30) ---------- */
+  var ackBusy = false, pendingAck = [], statusDirty = false, lastStatusAt = 0;
+  function statusPayload() {
+    rollDay();
+    var usedMs = Math.min(dayLimitMs(), Math.max(0, cfg.dayUsedMs));
+    var limitMin = dayLimitMin();
+    var remMs = Math.max(0, limitMin * 60000 - usedMs);
+    var usedMin = Math.floor(usedMs / 60000);
+    return {
+      day: cfg.dayKey,
+      todayUsedMin: usedMin,
+      todayUsedSec: Math.floor(usedMs / 1000),
+      todayLimitMin: limitMin,
+      extraMin: cfg.extraMin,
+      remainingMin: Math.max(0, limitMin - usedMin),
+      remainingSec: Math.ceil(remMs / 1000),
+      playing: sessionActive(),
+      exhausted: remMs <= 0,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  function pushStatus() {
+    if (!cfg.execUrl) return;
+    statusDirty = true;
+    flushAck();
+  }
+  function maybePushStatus() {
+    if (!cfg.execUrl) return;
+    var t = now();
+    if (sessionActive() && t - lastStatusAt >= 10000) statusDirty = true;   // 노는 동안 10초마다 오늘 사용 시간 보고
+    if (statusDirty || pendingAck.length) flushAck();
+  }
   function ackRemote(ids) {
-    if (!cfg.execUrl || !ids || !ids.length) return;
+    if (!cfg.execUrl) return;
+    (ids || []).forEach(function (id) { id = String(id); if (pendingAck.indexOf(id) < 0) pendingAck.push(id); });
+    statusDirty = true;
+    flushAck();
+  }
+  function flushAck() {
+    if (!cfg.execUrl || ackBusy) return;
+    if (!pendingAck.length && !statusDirty) return;
+    ackBusy = true;
+    var ids = pendingAck.slice();
     jsonp({ action: 'backupGet', day: ACK_DAY }, function (ok, res) {
-      var prevSt = null;
-      if (ok && res && res.ok !== false) {
-        var d = res.data || {};
-        if (d.state && typeof d.state === 'object') prevSt = d.state;
-      }
+      if (!ok || !res || res.ok === false) { ackBusy = false; lastStatusAt = now(); return; }   // 다음 폴링에 다시
+      var d = res.data || {};
+      var prevSt = (d.state && typeof d.state === 'object') ? d.state : null;
       var prev = (prevSt && Array.isArray(prevSt.ctl)) ? prevSt.ctl.map(String) : [];
       ids.forEach(function (id) { if (prev.indexOf(String(id)) < 0) prev.push(String(id)); });
       var st = {
         ack: (prevSt && Array.isArray(prevSt.ack)) ? prevSt.ack : [],
         ctl: prev.slice(-80),
-        at: new Date().toISOString()
+        at: new Date().toISOString(),
+        bg: statusPayload()
       };
       if (prevSt && prevSt.totals) st.totals = prevSt.totals;
-      postSave(ACK_DAY, { app: 'braingame-ack', version: 1, savedAt: new Date().toISOString(), state: st });
+      postSave(ACK_DAY, { app: 'braingame-ack', version: 1, savedAt: new Date().toISOString(), state: st }, function () {
+        ackBusy = false;
+        pendingAck = pendingAck.filter(function (id) { return ids.indexOf(id) < 0; });
+        statusDirty = false;
+        lastStatusAt = now();
+        if (pendingAck.length || statusDirty) flushAck();
+      });
     });
   }
 
@@ -1014,8 +1169,26 @@
   }
 
   /* ---------- 시계 ---------- */
+  var lastTickAt = now(), lastSaveAt = now(), lastChipMin = -1;
+  function syncTodayChip() {
+    var m = dayUsedMin();
+    if (m === lastChipMin) return;
+    lastChipMin = m;
+    try { if (window.BP && BP.refreshTodayChip) BP.refreshTodayChip(); } catch (e) { }
+  }
   function tick() {
     if (!built) return;
+    var t = now();
+    rollDay();
+    if (cfg.sessionEndAt) {
+      /* 실제로 노는 동안의 시간을 오늘 사용 시간에 쌓는다 (새로고침·앱 종료로 공백이 생기면 그 시간은 세지 않는다).
+         틱이 종료 시각을 넘겨서 돌았을 때도 종료 시각까지는 정확히 더한다. */
+      var until = Math.min(t, cfg.sessionEndAt);
+      var delta = Math.max(0, until - lastTickAt);
+      if (delta) cfg.dayUsedMs = Math.min(dayLimitMs(), cfg.dayUsedMs + delta);
+      if (sessionActive() && t - lastSaveAt >= 4000) { save(); lastSaveAt = t; }
+    }
+    lastTickAt = t;
     if (cfg.sessionEndAt && sessionLeft() <= 0) { endSession(); return; }   // 놀이 시간 0초 → 게임 중단 · 종료 안내 · 잠금
     var st = screenState();
     if (st === 'play') {
@@ -1027,6 +1200,7 @@
     } else {
       if (judge !== 'lock' || elLock.hidden) applyScreen();
     }
+    syncTodayChip();
   }
 
   /* ---------- core.js 와 연결 ---------- */
@@ -1043,7 +1217,10 @@
     state: function () {
       return {
         screen: screenState(), left: sessionLeft(), unlockedUntil: cfg.unlockedUntil, sessionEndAt: cfg.sessionEndAt,
-        sessionMin: cfg.sessionMin, hasPin: !!cfg.pin, hasPat: !!cfg.pat, execUrl: cfg.execUrl, seen: cfg.seen.slice()
+        sessionMin: cfg.sessionMin, hasPin: !!cfg.pin, hasPat: !!cfg.pat, execUrl: cfg.execUrl, seen: cfg.seen.slice(),
+        dayKey: cfg.dayKey, dayUsedMs: cfg.dayUsedMs, dayUsedMin: dayUsedMin(),
+        todayLimitMin: dayLimitMin(), extraMin: cfg.extraMin, remainingMs: dayRemainingMs(), remainingMin: dayRemainingMin(),
+        pickMax: pickMaxMin(), pick: pickMin, exhausted: dayExhausted()
       };
     },
     _pollNow: function () { pollRemote(true); }
@@ -1052,6 +1229,7 @@
   /* ---------- boot ---------- */
   function init() {
     takeExecParam();
+    rollDay();
     /* 오래 남은 상태 정리 */
     if (cfg.sessionEndAt && cfg.sessionEndAt <= now()) { cfg.sessionEndAt = 0; cfg.sessionTotal = 0; cfg.sessionMin = 0; save(); }
     if (cfg.unlockedUntil && cfg.unlockedUntil <= now()) { cfg.unlockedUntil = 0; save(); }
@@ -1059,10 +1237,14 @@
     applyScreen();
     tick();
     setInterval(tick, 250);
-    setInterval(function () { pollRemote(false); }, POLL_MS);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); pollRemote(true); } });
+    setInterval(function () { pollRemote(false); maybePushStatus(); }, POLL_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { tick(); pollRemote(true); }
+      else pushStatus();                    /* 앱을 가리면 지금까지의 사용 시간을 바로 보고 */
+    });
     window.addEventListener('online', function () { pollRemote(true); });
     window.addEventListener('focus', function () { pollRemote(true); });
+    window.addEventListener('pagehide', function () { pushStatus(); });
     window.addEventListener('hashchange', function () {
       if (screenState() !== 'play') { if (currentRoute()) forceHome(); }
       else setTimeout(function () { try { injectChip(); } catch (e) { } }, 0);

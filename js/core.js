@@ -99,7 +99,15 @@
   }
   function refreshTodayChip() {
     var b = document.querySelector('[data-bp-today]');
-    if (b) b.textContent = fmtToday(today.ms);
+    if (!b) return;
+    /* 2026-12-29 — 부모 잠금의 하루 허용 시간(guard.js)이 있으면 오늘 사용 시간은 그쪽을 따른다 */
+    try {
+      if (window.BPGuard && typeof window.BPGuard.state === 'function') {
+        var st = window.BPGuard.state();
+        if (st && typeof st.dayUsedMs === 'number') { b.textContent = fmtToday(st.dayUsedMs); return; }
+      }
+    } catch (e) { }
+    b.textContent = fmtToday(today.ms);
   }
 
   /* ---------- 세션 휴식 알림 (20분마다 · 오늘 놀이 시간과 완전히 별개) ----------
