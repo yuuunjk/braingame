@@ -8,7 +8,7 @@
    v14 — 오목 🎯 연습모드 제거(AI 쉬움·보통·어려움 + 2인용 4개 모드 · 판 크기 11×11/15×15 선택 유지) · game-omok.js · style.css
    v15 — 오늘 사용 시간(기본 30분 + 부모 연장분) · brain_extend(＋10/20/30분) 원격 수신 · 잠금 화면 「오늘 30분 다 썼어요」 ·
          확인 파일(2099-12-30) state.bg 로 오늘 사용량 보고 (guard.js · style.css) */
-var CACHE = 'bp-cache-v15';
+var CACHE = 'bp-cache-v16';
 var PRECACHE = [
   './',
   'index.html',

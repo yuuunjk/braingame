@@ -2537,3 +2537,48 @@ body.bp-rest-open{overflow:hidden;}
   #bpLock .bpl-patint{margin-top:7px;}
   #bpLock .bpl-err{margin-top:2px; min-height:18px;}
 }
+
+/* ============================================================
+   폰 세로 잠금 화면 — 스크롤 없이 한 화면에 (v16 · 2026-12-31)
+   짧은 폰(주소창 포함 412×760 · 360×740)과 412×915 모두에서 잠금 화면(#bpLock)이
+   스크롤 없이 한 화면에 다 들어오게 폰 폭(≤600px)에서만 여백·그림·키 높이를 줄인다.
+   태블릿 가로(1368×855)·세로(800×1280) 레이아웃은 이 규칙의 영향을 받지 않는다. */
+@media (max-width:600px){
+  #bpLock.bpguard-scene{overflow:hidden;}
+  #bpLock .bpl-scene{gap:6px; padding:10px 12px; height:100%; min-height:0;}
+  #bpLock .bpl-welcome{max-width:420px;}
+  #bpLock .bpl-brand{gap:7px;}
+  #bpLock .bpl-logo{width:34px; height:34px; border-radius:11px; border-width:2px;}
+  #bpLock .bpl-logo svg{width:22px; height:22px;}
+  #bpLock .bpl-brand h1{font-size:20px; gap:5px;}
+  #bpLock .bpl-brand h1 i{width:6px; height:6px;}
+  #bpLock .bpl-art{width:168px; margin-top:1px;}
+  #bpLock .bpl-eyebrow{height:22px; font-size:10.5px; padding:0 9px 0 7px; gap:4px;}
+  #bpLock .bpl-eyebrow svg{width:11px; height:11px;}
+  #bpLock .bpl-copy h2{font-size:18px; margin-top:2px;}
+  #bpLock .bpl-copy p{font-size:11px; line-height:1.38; margin-top:1px;}
+  #bpLock .bpl-studio{width:100%; max-width:420px;}
+  #bpLock .bpl-wood{padding:5px; border-radius:28px;}
+  #bpLock .bpl-panel{padding:10px 12px 6px; border-radius:22px;}
+  #bpLock .bpl-emblem{width:32px; height:32px;}
+  #bpLock .bpl-emblem svg{width:16px; height:16px;}
+  #bpLock .bpl-panel h2{font-size:19px; margin-top:2px; line-height:1.15;}
+  #bpLock .bpl-panel-sub{font-size:11px; margin-top:1px;}
+  #bpLock .bpl-tabs{margin-top:6px; padding:2px;}
+  #bpLock .bpl-tab{width:92px; height:28px; font-size:12px; gap:4px;}
+  #bpLock .bpl-tab svg{width:13px; height:13px;}
+  #bpLock .bpl-dots{height:16px; margin-top:5px; gap:12px;}
+  #bpLock .bpl-dots span{width:14px; height:14px;}
+  #bpLock .bpl-dots span.on{width:16px; height:16px;}
+  #bpLock .bpl-pad{margin-top:5px; gap:5px; max-width:290px;}
+  #bpLock .bpl-key{height:44px; font-size:20px; border-radius:13px;}
+  #bpLock .bpl-key.bpl-key-soft,#bpLock .bpl-key.bpl-key-del{font-size:11.5px;}
+  #bpLock .bpl-key.bpl-key-del svg{width:13px; height:13px;}
+  #bpLock .bpl-patbox{width:206px; height:206px; margin:6px auto 0; border-radius:22px;}
+  #bpLock .bpl-patdot span{width:24px; height:24px;}
+  #bpLock .bpl-patdot.on span{width:31px; height:31px;}
+  #bpLock .bpl-patint{margin-top:4px; font-size:11px;}
+  #bpLock .bpl-err{min-height:15px; margin-top:2px; font-size:11.5px; line-height:1.3;}
+  #bpLock .bpl-foot{min-height:14px; font-size:10.5px; gap:4px;}
+  #bpLock .bpl-foot svg{width:11px; height:11px;}
+}
